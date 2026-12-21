@@ -26,6 +26,14 @@ const PRINT_PRESETS: [string, string][] = [
 /** Starting filament types for a 3D printed item (extra price filled in by the admin). */
 const FILAMENT_PRESET: OptionRow = { name: "Filament type", choices: [{ name: "PLA", extra: "" }, { name: "PETG", extra: "" }, { name: "Silk PLA", extra: "" }] };
 
+/** Price of one item. Older products with packaging stored only packaging prices: use the 1-piece packaging, else the cheapest per piece. */
+function itemPrice(p: Product) {
+  if (!p.packages.length) return p.price;
+  const single = p.packages.find((x) => x.units === 1);
+  if (single) return single.price;
+  return Math.round(Math.min(...p.packages.map((x) => x.price / x.units)) * 100) / 100;
+}
+
 const FLAVOUR_PRESETS: [string, string][] = [
   ["Orange", "#f28c28"], ["Lemon", "#f2d32c"], ["Cola", "#5a2e1b"], ["Berries", "#8e2a6b"], ["Strawberry", "#d93445"],
   ["Apple", "#7cc242"], ["Mint", "#3fbf9f"], ["Tropical", "#ffb347"], ["Neutral", "#d9d4c7"], ["Caffeine", "#3b2a20"],
@@ -36,7 +44,7 @@ export default function ProductForm({ product, categories, uploads }: { product:
     name: product?.name ?? "",
     slug: product?.slug ?? "",
     description: product?.description ?? "",
-    price: product ? String(product.price) : "",
+    price: product ? String(itemPrice(product)) : "",
     category_id: product?.category_id ?? categories[0]?.id ?? "",
     active: product?.active ?? true,
     personalizable: product?.personalizable ?? false,
@@ -65,6 +73,8 @@ export default function ProductForm({ product, categories, uploads }: { product:
   const setChoice = (i: number, k: number, patch: Partial<OptionRow["choices"][number]>) =>
     setOpt(i, { choices: opts[i].choices.map((c, j) => (j === k ? { ...c, ...patch } : c)) });
   const print = f.kind === "print";
+  /** Packaging price = price of one item x pieces inside. */
+  const packPrice = (units: string) => Math.round((Number(f.price) || 0) * Math.max(1, Math.floor(Number(units)) || 1) * 100) / 100;
   const opt = print ? "colour" : "flavour";
   const Opt = print ? "Colour" : "Flavour";
   const PRESETS = print ? PRINT_PRESETS : FLAVOUR_PRESETS;
@@ -114,7 +124,7 @@ export default function ProductForm({ product, categories, uploads }: { product:
         category_id: f.category_id || null, active: f.active, personalizable: f.personalizable, kind: f.kind, sort: Number(f.sort),
         stock: colours.length || packs.length || f.stock.trim() === "" ? null : Number(f.stock),
         variants: colours.filter((c) => c.name.trim()).map((c) => ({ name: c.name.trim(), hex: c.hex, stock: c.stock.trim() === "" ? null : Number(c.stock), image: media.some((m) => m.url === c.image) ? c.image : undefined, extra: Number(c.extra) || 0 })),
-        packages: packs.filter((x) => x.name.trim()).map((x) => ({ name: x.name.trim(), price: x.price.trim() === "" ? NaN : Number(x.price), units: Number(x.units) || 1,
+        packages: packs.filter((x) => x.name.trim()).map((x) => ({ name: x.name.trim(), price: packPrice(x.units), units: Number(x.units) || 1,
           stock: Object.fromEntries(Object.entries(x.stock).filter(([k, v]) => v.trim() !== "" && (k === "" ? !colours.length : colours.some((c) => c.name.trim() === k))).map(([k, v]) => [k, Number(v)])),
           images: Object.fromEntries(Object.entries(x.images).filter(([k, u]) => media.some((m) => m.url === u) && (k === "" ? !colours.length : colours.some((c) => c.name.trim() === k)))) })),
         options: opts.map((o) => ({ name: o.name.trim(), choices: o.choices.filter((c) => c.name.trim()).map((c) => ({ name: c.name.trim(), extra: Number(c.extra) || 0 })) }))
@@ -147,7 +157,8 @@ export default function ProductForm({ product, categories, uploads }: { product:
       </fieldset>
       <div className="field"><label htmlFor="name">Name</label><input id="name" className="input" value={f.name} onChange={set("name")} required /></div>
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="field"><label htmlFor="price">Price (USD)</label><input id="price" className="input" type="number" min="0" step="0.01" inputMode="decimal" value={packs.length ? "" : f.price} onChange={set("price")} required={!packs.length} disabled={packs.length > 0} placeholder={packs.length ? "Per packaging below" : ""} /></div>
+        <div className="field"><label htmlFor="price">{packs.length ? "Price of 1 item (USD)" : "Price (USD)"}</label><input id="price" className="input" type="number" min="0" step="0.01" inputMode="decimal" value={f.price} onChange={set("price")} required />
+          {packs.length > 0 && <span className="text-xs text-ink-3">Packaging prices below are worked out from this.</span>}</div>
         <div className="field"><label htmlFor="cat">Category</label>
           <select id="cat" className="input" value={f.category_id} onChange={set("category_id")}>
             <option value="">No category</option>
@@ -202,14 +213,14 @@ export default function ProductForm({ product, categories, uploads }: { product:
 
       <fieldset className="rounded-2xl border border-line bg-surface p-4">
         <legend className="px-1 text-sm font-semibold text-ink-2">{print ? "Sizes or sets" : "Packaging"}</legend>
-        {print ? <p className="mb-3 text-xs text-ink-3">Optional. Add one row for each size or set you sell, each with its own price, e.g. &quot;Small&quot; at 5 and &quot;Large&quot; at 9, or &quot;Set of 4&quot; with Pieces 4. Each row has its own stock for each colour: empty = no limit (made to order), 0 = sold out. Leave empty to sell one by one at the price above.</p> : <p className="mb-3 text-xs text-ink-3">Optional. Add one row for each way you sell it, each with its own price, e.g. &quot;1 gel&quot; at 2.20 and &quot;Box of 24&quot; at 52.80. &quot;Pieces&quot; is how many gels are inside (used to show the price per gel). Each packaging has its own stock for each flavour: empty = no limit, 0 = sold out. Leave empty to sell one by one at the price above. {images.length ? "Tap a photo under a packaging to show it when a customer picks that packaging (and flavour)." : "Upload photos below, then you can link a photo to each packaging."}</p>}
+        {print ? <p className="mb-3 text-xs text-ink-3">Optional. Add one row for each set you sell, e.g. &quot;Set of 4&quot; with Pieces 4. Its price is worked out for you: price of 1 item × pieces. Each row has its own stock for each colour: empty = no limit (made to order), 0 = sold out. Leave empty to sell one by one at the price above.</p> : <p className="mb-3 text-xs text-ink-3">Optional. Add one row for each way you sell it, e.g. &quot;1 gel&quot; (Pieces 1) and &quot;Box of 24&quot; (Pieces 24). &quot;Pieces&quot; is how many gels are inside, and the price is worked out for you: price of 1 item × pieces (2.20 × 24 = 52.80). Each packaging has its own stock for each flavour: empty = no limit, 0 = sold out. Leave empty to sell one by one at the price above. {images.length ? "Tap a photo under a packaging to show it when a customer picks that packaging (and flavour)." : "Upload photos below, then you can link a photo to each packaging."}</p>}
         {packs.length > 0 && (
           <div className="mb-3 space-y-2">
-            <div className="grid grid-cols-[minmax(0,1fr)_6rem_5rem_auto] gap-2 text-xs text-ink-3"><span>Name</span><span>Price (USD)</span><span>Pieces</span><span /></div>
+            <div className="grid grid-cols-[minmax(0,1fr)_6rem_5rem_auto] gap-2 text-xs text-ink-3"><span>Name</span><span>Price (auto)</span><span>Pieces</span><span /></div>
             {packs.map((x, i) => (
               <div key={i} className="grid grid-cols-[minmax(0,1fr)_6rem_5rem_auto] items-center gap-2">
                 <input className="input" placeholder="e.g. Box of 24" aria-label="Packaging name" maxLength={40} value={x.name} onChange={(e) => setPack(i, { name: e.target.value })} />
-                <input className="input" type="number" min="0" step="0.01" inputMode="decimal" aria-label={`Price for ${x.name || "this packaging"}`} value={x.price} onChange={(e) => setPack(i, { price: e.target.value })} />
+                <output className="input bg-surface-2 font-semibold" aria-label={`Price for ${x.name || "this packaging"}`}>{f.price.trim() === "" ? "–" : `$${packPrice(x.units)}`}</output>
                 <input className="input" type="number" min="1" step="1" inputMode="numeric" aria-label={`Pieces in ${x.name || "this packaging"}`} value={x.units} onChange={(e) => setPack(i, { units: e.target.value })} />
                 <button type="button" className="px-2 text-sm text-bad" onClick={() => setPacks(packs.filter((_, j) => j !== i))}>Remove</button>
                 {
