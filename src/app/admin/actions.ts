@@ -58,10 +58,9 @@ export async function saveProductAction(p: ProductInput): Promise<{ error?: stri
   const name = p.name.trim();
   const slug = slugify(p.slug || name);
   if (!name || !slug) return { error: "Name is required." };
-  const packages = cleanPackages(p.packages);
-  if ((p.packages || []).some((x) => x.name.trim() && !(Number(x.price) >= 0))) return { error: "Every packaging needs a price." };
-  // With packaging options, the product's own price is the cheapest one (used on product cards).
-  const price = packages.length ? Math.min(...packages.map((x) => x.price)) : p.price;
+  // The admin enters the price of one item; each packaging costs that price x how many items it holds.
+  const price = Number(p.price);
+  const packages = cleanPackages((p.packages || []).map((x) => ({ ...x, price: Math.round(price * Math.max(1, Math.floor(Number(x.units)) || 1) * 100) / 100 })));
   if (!(price >= 0)) return { error: "Price must be 0 or more." };
   const options = cleanOptions(p.options);
   if ((p.options || []).some((o) => o.name.trim() && !o.choices.some((c) => c.name.trim())))
