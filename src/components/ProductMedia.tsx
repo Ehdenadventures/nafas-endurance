@@ -17,14 +17,14 @@ export default function ProductMedia({ media, name, product }: { media: Media[];
   const m = media[i];
   return (
     <div>
-      <div className="aspect-square overflow-hidden rounded-2xl border border-line bg-surface-2">
+      <div className={`aspect-square overflow-hidden rounded-2xl border border-line ${m?.type === "image" ? "bg-white" : "bg-surface-2"}`}>
         {!m ? (
           <div className="layers flex h-full w-full items-center justify-center text-ink-3"><CubeIcon className="h-16 w-16" /></div>
         ) : m.type === "video" ? (
           <video key={m.url} src={m.url} className="h-full w-full object-cover" autoPlay muted loop playsInline controls />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={m.url} alt={name} className="h-full w-full object-cover" />
+          <img src={m.url} alt={name} className="h-full w-full object-contain p-2" />
         )}
       </div>
       {media.length > 1 && (
@@ -39,7 +39,7 @@ export default function ProductMedia({ media, name, product }: { media: Media[];
                 </>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={x.url} alt="" className="h-full w-full object-cover" />
+                <img src={x.url} alt="" className="h-full w-full bg-white object-contain" />
               )}
             </button>
           ))}

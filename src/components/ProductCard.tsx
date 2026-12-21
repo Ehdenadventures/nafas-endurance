@@ -12,10 +12,10 @@ export default function ProductCard({ p }: { p: Product }) {
   const img = cover(p);
   return (
     <Link href={`/p/${p.slug}`} className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-ink-3">
-      <div className="relative aspect-square overflow-hidden bg-surface-2">
+      <div className={`relative aspect-square overflow-hidden ${img ? "bg-white" : "bg-surface-2"}`}>
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+          <img src={img} alt={p.name} loading="lazy" className="h-full w-full object-contain p-2 transition duration-300 group-hover:scale-105" />
         ) : (
           <div className="layers flex h-full w-full items-center justify-center text-ink-3">
             <CubeIcon />
