@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useColour } from "./ColourContext";
 import type { Media, Product } from "@/lib/types";
 import { photoFor } from "@/lib/stock";
@@ -9,8 +9,13 @@ export default function ProductMedia({ media, name, product }: { media: Media[];
   const choice = useColour();
   // When the customer picks a flavour or packaging that has its own photo, show that photo.
   const target = photoFor(product, choice?.colour ?? "", choice?.pack ?? "");
-  const [i, setI] = useState(() => Math.max(0, media.findIndex((x) => x.url === target)));
+  // The page always opens on the first photo (the cover chosen in the admin), even when the flavour or
+  // colour picked by default has its own photo. That photo shows once the customer picks one.
+  const [i, setI] = useState(0);
+  const first = useRef<string | undefined>(target);
   useEffect(() => {
+    if (target === first.current) return;
+    first.current = undefined;
     const j = media.findIndex((x) => x.url === target);
     if (j >= 0) setI(j);
   }, [target, media]);
